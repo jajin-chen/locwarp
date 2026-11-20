@@ -20,6 +20,7 @@ import { getHostNetworkPrefix } from './utils/hostNetwork'
 import MapView from './components/MapView'
 import ControlPanel from './components/ControlPanel'
 import DeviceStatus from './components/DeviceStatus'
+import { routeEngineLabel } from './components/RouteEngineSelector'
 import SettingsPage from './components/SettingsPage'
 import JoystickPad from './components/JoystickPad'
 import EtaBar from './components/EtaBar'
@@ -212,6 +213,18 @@ const App: React.FC = () => {
     showToast(sim.routeError, 6000)
     sim.clearRouteError()
   }, [sim.routeError, sim, showToast])
+
+  // Route failures can recur for every leg and each connected device; rate-limit
+  // the notice so a degraded routing provider does not flood the toast area.
+  const routeFallbackAtRef = useRef(0)
+  useEffect(() => ws.subscribe((message) => {
+    if (message.type !== 'route_fallback') return
+    const now = Date.now()
+    if (now - routeFallbackAtRef.current < 20000) return
+    routeFallbackAtRef.current = now
+    const engine = routeEngineLabel(String(message.data?.engine ?? ''))
+    showToast(t('toast.route_fallback').replace('{engine}', engine), 6000)
+  }), [ws.subscribe, showToast, t])
 
 
   // Auto-scan devices when WebSocket (re)connects (e.g. after backend restart)

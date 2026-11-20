@@ -165,6 +165,10 @@ def _normalise_engine(engine: str | None) -> str:
 class RouteService:
     """Async wrapper around the supported routing engines."""
 
+    def __init__(self, on_fallback=None) -> None:
+        # Optional async callback used to explain straight-line fallback to the UI.
+        self.on_fallback = on_fallback
+
     # ------------------------------------------------------------------
     # Public helpers
     # ------------------------------------------------------------------
@@ -245,6 +249,11 @@ class RouteService:
                 "%s failed (%s); using straight-line fallback for this leg",
                 engine, type(e).__name__,
             )
+            if self.on_fallback is not None:
+                try:
+                    await self.on_fallback(engine)
+                except Exception:
+                    logger.exception("route fallback callback failed")
             return _straight_line_fallback(waypoints)
 
     # ------------------------------------------------------------------
