@@ -271,7 +271,7 @@ TB1i7pEcifAeh8oDLLZFqiRVrpUaZmmDAn
 
 | 技術 | 版本 | 用途 |
 | --- | --- | --- |
-| Python | 3.13 | 主 runtime(v0.2.4 起從 3.12 升級) |
+| Python | 3.15 | 主 runtime (v0.2.4 起從 3.12 升級；3.13 CI 相容性保留測試) |
 | [FastAPI](https://fastapi.tiangolo.com/) | 0.139+ | REST API + WebSocket |
 | [uvicorn](https://www.uvicorn.org/) | 0.51+ | ASGI server(`:8777`) |
 | [websockets](https://websockets.readthedocs.io/) | 16+ | 即時位置/狀態推播給前端 |
@@ -351,7 +351,8 @@ TB1i7pEcifAeh8oDLLZFqiRVrpUaZmmDAn
 ### 先決條件
 
 - Windows 10 / 11
-- Python **3.13**(backend + WiFi tunnel 共用)
+- Python **3.15** (backend + WiFi tunnel 共用)
+- Microsoft Visual C++ Build Tools（Python 3.15 安裝目前需編譯部分後端依賴）
 - Node.js 18+
 - iPhone 已透過 iTunes / Apple Devices 配對過這台電腦
 - iOS 16+ 需開啟「開發人員模式」
@@ -360,7 +361,7 @@ TB1i7pEcifAeh8oDLLZFqiRVrpUaZmmDAn
 
 ```bash
 # 1. 後端依賴(含 WiFi tunnel)
-py -3.13 -m pip install -r backend/requirements.txt
+py -3.15 -m pip install -r backend/requirements.txt
 
 # 2. 前端依賴
 cd frontend
@@ -371,14 +372,16 @@ npm install
 
 雙擊 `LocWarp.bat`, 會自動提權並呼叫 `start.py`,同時啟動:
 - backend(`:8777`)
-- Vite dev server(`:5173`)
-- 預設瀏覽器自動開啟 `http://localhost:5173`(走瀏覽器,不啟 Electron)
+- Vite dev server（預設 `:5173`，無法使用時自動選擇備用埠）
+- 預設瀏覽器自動開啟啟動器顯示的網址（走瀏覽器，不啟 Electron）
+
+找不到原本的啟動視窗時，雙擊 `Stop_LocWarp.bat`（或執行 `LocWarp.bat stop`）即可停止這份 LocWarp，不必回到原本的視窗。允許管理員權限並等待停止結果；確認停止後，再雙擊 `LocWarp.bat` 即可重啟。
 
 或手動:
 
 ```bash
 # 終端 1, backend
-cd backend && py -3.13 main.py
+cd backend && py -3.15 main.py
 
 # 終端 2a, 前端走瀏覽器(等同 LocWarp.bat 的行為)
 cd frontend && npx vite --host --port 5173
@@ -396,7 +399,7 @@ cd frontend && npm run start
 ### 一次性安裝打包工具
 
 ```bash
-py -3.13 -m pip install pyinstaller
+py -3.15 -m pip install pyinstaller
 cd frontend && npm install -D electron-builder
 ```
 
@@ -407,7 +410,7 @@ build-installer.bat
 ```
 
 依序執行:
-1. **PyInstaller(3.13)** 編譯 backend(含 WiFi tunnel)→ `dist-py/locwarp-backend/`
+1. **PyInstaller (3.15)** 編譯 backend (含 WiFi tunnel) → `dist-py/locwarp-backend/`
 2. **Vite** 建置前端 → `frontend/dist/`
 3. **electron-builder** 產出 NSIS 安裝檔 → `frontend/release/LocWarp Setup X.Y.Z.exe`(~170 MB)
 

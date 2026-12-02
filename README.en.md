@@ -271,7 +271,7 @@ Operate LocWarp from your phone without walking back to the computer. The "**Pho
 
 | Tech | Version | Purpose |
 | --- | --- | --- |
-| Python | 3.13 | Runtime (upgraded from 3.12 in v0.2.4) |
+| Python | 3.15 | Runtime (upgraded from 3.12 in v0.2.4; 3.13 CI compatibility retained) |
 | [FastAPI](https://fastapi.tiangolo.com/) | 0.139+ | REST API + WebSocket |
 | [uvicorn](https://www.uvicorn.org/) | 0.51+ | ASGI server (`:8777`) |
 | [websockets](https://websockets.readthedocs.io/) | 16+ | Real-time position / status push to frontend |
@@ -404,14 +404,15 @@ After installation, LocWarp will appear on the desktop and Start Menu. It requir
 ### Prerequisites
 
 - Windows 10 / 11
-- Python **3.13** (backend + Wi-Fi tunnel; required for TLS-PSK)
+- Python **3.15** (backend + Wi-Fi tunnel; includes native TLS-PSK support)
+- Microsoft Visual C++ Build Tools (some backend dependencies currently build from source on Python 3.15)
 - Node.js 18+
 
 ### Setup
 
 ```bash
 # 1. Backend dependencies (includes Wi-Fi tunnel)
-py -3.13 -m pip install -r backend/requirements.txt
+py -3.15 -m pip install -r backend/requirements.txt
 
 # 2. Frontend dependencies
 cd frontend
@@ -422,14 +423,16 @@ npm install
 
 Double-click `LocWarp.bat`, it auto-elevates and invokes `start.py`, which launches:
 - backend (`:8777`)
-- Vite dev server (`:5173`)
-- the default browser auto-opens `http://localhost:5173` (browser mode, no Electron window)
+- Vite dev server (default `:5173`, with an available fallback port when needed)
+- the default browser auto-opens the URL shown by the launcher (browser mode, no Electron window)
+
+If the original launcher window is unavailable, double-click `Stop_LocWarp.bat` (or run `LocWarp.bat stop`) to stop this LocWarp without returning to that window. Allow administrator access and wait for the stop result; after it confirms completion, double-click `LocWarp.bat` to restart.
 
 Or manually:
 
 ```bash
 # Terminal 1: backend
-cd backend && py -3.13 main.py
+cd backend && py -3.15 main.py
 
 # Terminal 2a: frontend in the browser (same as LocWarp.bat)
 cd frontend && npx vite --host --port 5173
@@ -447,7 +450,7 @@ cd frontend && npm run start
 ### One-time setup
 
 ```bash
-py -3.13 -m pip install pyinstaller
+py -3.15 -m pip install pyinstaller
 cd frontend && npm install -D electron-builder
 ```
 
@@ -458,7 +461,7 @@ build-installer.bat
 ```
 
 Pipeline:
-1. **PyInstaller (3.13)** → `dist-py/locwarp-backend/` (backend + embedded WiFi tunnel)
+1. **PyInstaller (3.15)** → `dist-py/locwarp-backend/` (backend + embedded WiFi tunnel)
 2. **Vite** → `frontend/dist/`
 3. **electron-builder** → NSIS installer `frontend/release/LocWarp Setup X.Y.Z.exe` (~170 MB)
 

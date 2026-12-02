@@ -1,14 +1,17 @@
 @echo off
 setlocal EnableExtensions
 set "LOCWARP_ACTION=%~1"
-set "PYTHON_EXE=%LOCALAPPDATA%\Programs\Python\Python313\python.exe"
 
 if /I "%LOCWARP_ACTION%" == "help" goto :USAGE
 if /I "%LOCWARP_ACTION%" == "/?" goto :USAGE
 if /I "%LOCWARP_ACTION%" == "-?" goto :USAGE
+if /I "%LOCWARP_ACTION%" == "repair" goto :CHECK_ADMIN
+for /f "delims=" %%I in ('call "%~dp0tools\find_python315.cmd"') do set "PYTHON_EXE=%%I"
+if not defined PYTHON_EXE goto :PYTHON_MISSING
 
 :: Check admin. Both repair modes are intentionally elevated because PnP and
 :: the Wintun driver store are protected Windows resources.
+:CHECK_ADMIN
 net session >nul 2>&1
 if not errorlevel 1 goto :DISPATCH
 
@@ -22,6 +25,7 @@ exit /b
 :DISPATCH
 if /I "%LOCWARP_ACTION%" == "repair" goto :REPAIR
 if /I "%LOCWARP_ACTION%" == "repair-driver" goto :REPAIR_DRIVER
+if /I "%LOCWARP_ACTION%" == "stop" goto :STOP
 if /I "%LOCWARP_ACTION%" == "userspace" goto :RUN_USERSPACE
 if /I "%LOCWARP_ACTION%" == "kernel" goto :RUN_KERNEL
 goto :RUN
@@ -30,6 +34,7 @@ goto :RUN
 echo.
 echo LocWarp usage:
 echo   LocWarp.bat                  start isolated multi-iPhone tunnels
+echo   LocWarp.bat stop             stop this LocWarp without its original window
 echo   LocWarp.bat repair           repair WinTun/PnP without reboot
 echo   LocWarp.bat repair-driver    reset the WinTun driver store
 echo   LocWarp.bat userspace        start isolated multi-iPhone tunnels
@@ -70,6 +75,13 @@ if "%REPAIR_EXIT%" == "0" echo [LocWarp] Driver store reset. The next tunnel cre
 pause
 exit /b %REPAIR_EXIT%
 
+:STOP
+cd /d "%~dp0"
+"%PYTHON_EXE%" stop.py --no-pause
+set "STOP_EXIT=%ERRORLEVEL%"
+pause
+exit /b %STOP_EXIT%
+
 :RUN_USERSPACE
 set "LOCWARP_TUNNEL_TRANSPORT=userspace-process"
 goto :RUN
@@ -81,8 +93,20 @@ goto :RUN
 
 :RUN
 cd /d "%~dp0"
+for %%P in ("%PYTHON_EXE%") do set "PATH=%%~dpP;%PATH%"
+for %%P in ("%PYTHON_EXE%") do if exist "%%~dpPScripts" set "PATH=%%~dpPScripts;%PATH%"
+if exist "%ProgramFiles%\nodejs\node.exe" set "PATH=%ProgramFiles%\nodejs;%PATH%"
+for /d %%P in ("%LOCALAPPDATA%\Microsoft\WinGet\Packages\OpenJS.NodeJS.LTS*") do for /d %%N in ("%%~fP\node-v*-win-x64") do if exist "%%~fN\node.exe" set "PATH=%%~fN;%PATH%"
 if not defined LOCWARP_TUNNEL_TRANSPORT set "LOCWARP_TUNNEL_TRANSPORT=userspace-process"
 echo [LocWarp] Tunnel transport: %LOCWARP_TUNNEL_TRANSPORT%
 :: Use the full path to avoid the Windows Store python stub
 "%PYTHON_EXE%" start.py
 pause
+goto :EOF
+
+:PYTHON_MISSING
+echo.
+echo [LocWarp] Python 3.15 was not found.
+echo [LocWarp] Install it from https://www.python.org/downloads/windows/ or run py install 3.15.
+pause
+exit /b 1

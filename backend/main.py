@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import sys
+import os
 from contextlib import asynccontextmanager
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -758,6 +759,14 @@ async def root():
         "version": "0.1.0",
         "status": "running",
         "initial_position": app_state.get_initial_position(),
+    }
+
+
+@app.get("/__locwarp_ready__", include_in_schema=False)
+async def launcher_readiness():
+    return {
+        "name": "LocWarp", "service": "backend",
+        "launch_id": os.environ.get("LOCWARP_LAUNCH_ID"),
     }
 
 

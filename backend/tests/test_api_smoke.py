@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import httpx
 import pytest
+import os
 
 from fakes import FakeLocationService
 
@@ -72,6 +73,13 @@ async def test_root_reports_running(client):
     pos = body["initial_position"]
     assert -90 <= pos["lat"] <= 90
     assert -180 <= pos["lng"] <= 180
+
+
+async def test_launcher_readiness_identifies_the_current_launch(client, monkeypatch):
+    monkeypatch.setenv("LOCWARP_LAUNCH_ID", "fresh-launch")
+    resp = await client.get("/__locwarp_ready__")
+    assert resp.status_code == 200
+    assert resp.json() == {"name": "LocWarp", "service": "backend", "launch_id": "fresh-launch"}
 
 
 # ── Device endpoints ─────────────────────────────────────────────────
