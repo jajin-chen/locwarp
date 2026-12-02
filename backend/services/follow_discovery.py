@@ -47,6 +47,8 @@ def _local_ipv4s() -> list[bytes]:
 def start_advertise(port: int, version: str) -> None:
     """Register the mDNS service. Never raises; failure logs a warning."""
     global _zc, _info
+    if _zc is not None:
+        return
     try:
         from zeroconf import ServiceInfo, Zeroconf
 
@@ -63,26 +65,29 @@ def start_advertise(port: int, version: str) -> None:
             properties={"protocol": "1", "version": version, "path": "/ws/follow"},
         )
         _zc = Zeroconf()
-        _zc.register_service(_info)
-        logger.info("follow mDNS registered (%s, port %d)", host, port)
+        _zc.register_service(_info, allow_name_change=True)
+        logger.info("follow mDNS registered (%s, port %d)", _info.name, port)
     except Exception:
-        _zc = None
-        _info = None
         logger.warning(
             "follow mDNS registration failed; manual-IP pairing only", exc_info=True
         )
+        stop_advertise()
 
 
 def stop_advertise() -> None:
     """Unregister and close. Never raises; idempotent."""
     global _zc, _info
+    zc, info = _zc, _info
+    _zc = None
+    _info = None
     try:
-        if _zc is not None:
-            if _info is not None:
-                _zc.unregister_service(_info)
-            _zc.close()
+        if zc is not None and info is not None:
+            zc.unregister_service(info)
     except Exception:
         logger.debug("follow mDNS unregister failed (ignored)", exc_info=True)
     finally:
-        _zc = None
-        _info = None
+        if zc is not None:
+            try:
+                zc.close()
+            except Exception:
+                logger.debug("follow mDNS close failed (ignored)", exc_info=True)

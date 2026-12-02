@@ -55,7 +55,10 @@ def test_start_and_stop_roundtrip(monkeypatch):
     registered = {}
 
     class FakeZeroconf:
-        def register_service(self, info):
+        def register_service(self, info, *, allow_name_change=False):
+            # Model a name collision: zeroconf can resolve it only when asked.
+            if not allow_name_change:
+                raise zeroconf.NonUniqueNameException
             registered["info"] = info
 
         def unregister_service(self, info):
@@ -82,3 +85,55 @@ def test_start_and_stop_roundtrip(monkeypatch):
     assert registered.get("unregistered") is True
     assert registered.get("closed") is True
     assert follow_discovery._zc is None
+
+
+def test_registration_failure_closes_created_zeroconf(monkeypatch):
+    import zeroconf
+    from unittest.mock import Mock
+
+    zc = Mock()
+    zc.register_service.side_effect = RuntimeError("registration failed")
+    monkeypatch.setattr(zeroconf, "Zeroconf", lambda: zc)
+    monkeypatch.setattr(
+        follow_discovery, "_local_ipv4s", lambda: [socket.inet_aton("192.168.1.10")]
+    )
+
+    follow_discovery.start_advertise(8777, "0.2.0")
+
+    zc.close.assert_called_once_with()
+    assert follow_discovery._zc is None
+    assert follow_discovery._info is None
+
+
+def test_repeated_start_keeps_existing_advertisement(monkeypatch):
+    import zeroconf
+    from unittest.mock import Mock
+
+    zc = Mock()
+    factory = Mock(return_value=zc)
+    monkeypatch.setattr(zeroconf, "Zeroconf", factory)
+    monkeypatch.setattr(
+        follow_discovery, "_local_ipv4s", lambda: [socket.inet_aton("192.168.1.10")]
+    )
+
+    follow_discovery.start_advertise(8777, "0.2.0")
+    follow_discovery.start_advertise(8777, "0.2.0")
+
+    factory.assert_called_once_with()
+    zc.register_service.assert_called_once()
+
+
+def test_stop_closes_even_when_unregister_fails(monkeypatch):
+    from unittest.mock import Mock
+
+    zc = Mock()
+    zc.unregister_service.side_effect = RuntimeError("network lost")
+    monkeypatch.setattr(follow_discovery, "_zc", zc)
+    monkeypatch.setattr(follow_discovery, "_info", object())
+
+    follow_discovery.stop_advertise()
+    follow_discovery.stop_advertise()
+
+    zc.close.assert_called_once_with()
+    assert follow_discovery._zc is None
+    assert follow_discovery._info is None
