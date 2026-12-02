@@ -63,6 +63,8 @@ def test_start_frontend_watches_backend_during_port_wait(monkeypatch) -> None:
     wait = Mock(return_value=True)
     monkeypatch.setattr(start, "is_port_open", lambda _port: False)
     monkeypatch.setattr(start, "choose_frontend_port", lambda: start.FRONTEND_PORT)
+    # The backend CI job has neither Node.js dependencies nor a local Vite.
+    monkeypatch.setattr(start, "get_vite_command", lambda port: ["node", str(port)])
     monkeypatch.setattr(start.subprocess, "Popen", Mock(return_value=frontend))
     monkeypatch.setattr(start, "wait_for_port", wait)
     monkeypatch.setattr(start, "procs", [])
