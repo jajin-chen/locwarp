@@ -4,7 +4,7 @@ NSIS only accepts BMP for these, at fixed sizes it does not scale:
   installerSidebar / uninstallerSidebar  164 x 314   (welcome + finish page)
   installerHeader                        150 x 57    (interior page header)
 
-Run from anywhere:  py -3.13 frontend/build/make-installer-art.py
+Run from anywhere:  py -3.15 frontend/build/make-installer-art.py
 Outputs land next to this script and are committed, so a normal build does
 not need Pillow.
 """

@@ -1,19 +1,26 @@
 @echo off
 REM LocWarp, one-shot build: backend exe + electron installer.
 REM Prereqs (install once):
-REM   - Python 3.13  + pip install -r backend/requirements.txt pyinstaller
+REM   - Python 3.15  + pip install -r backend/requirements.txt pyinstaller
 REM   - Node.js 18+  + cd frontend && npm install && npm install -D electron-builder
 
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 set ROOT=%cd%
+for /f "delims=" %%I in ('call "%ROOT%\tools\find_python315.cmd"') do set "PYTHON_EXE=%%I"
+
+if not defined PYTHON_EXE (
+    echo Python 3.15 was not found.
+    echo Install it from https://www.python.org/downloads/windows/ or run py install 3.15.
+    exit /b 1
+)
 
 echo.
 echo ============================================================
-echo  [1/3] Build backend (Python 3.13) with PyInstaller
+echo  [1/3] Build backend (Python 3.15) with PyInstaller
 echo ============================================================
 cd /d "%ROOT%\backend"
-py -3.13 -m PyInstaller locwarp-backend.spec --noconfirm --distpath "%ROOT%\dist-py" --workpath "%ROOT%\build-py\backend"
+"%PYTHON_EXE%" -m PyInstaller locwarp-backend.spec --noconfirm --distpath "%ROOT%\dist-py" --workpath "%ROOT%\build-py\backend"
 if errorlevel 1 (echo backend build failed & exit /b 1)
 
 echo.

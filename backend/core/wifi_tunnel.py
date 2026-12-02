@@ -1,6 +1,6 @@
 """Own WiFi tunnel lifetime and per-device RSD readiness.
 
-Python 3.13 provides native TLS-PSK support. The process transport isolates
+Python 3.13+ provides native TLS-PSK support. The process transport isolates
 each userspace stack; legacy kernel transport runs in the backend loop.
 The tunnel context (`service.start_tcp_tunnel()`) must stay open for the
 RSD link to remain usable, so we hold it inside a long-running task and

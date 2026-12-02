@@ -114,7 +114,22 @@ if ($Mode -eq 'safe') {
 }
 
 if ([string]::IsNullOrWhiteSpace($PythonExe)) {
-    $PythonExe = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'
+    $PythonExe = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python315\python.exe'
+    if (-not (Test-Path -LiteralPath $PythonExe)) {
+        $pythonLauncher = (Get-Command py.exe -ErrorAction SilentlyContinue).Source
+        if (-not $pythonLauncher) {
+            $legacyLauncher = Join-Path $env:LOCALAPPDATA 'Programs\Python\Launcher\py.exe'
+            if (Test-Path -LiteralPath $legacyLauncher) {
+                $pythonLauncher = $legacyLauncher
+            }
+        }
+        if ($pythonLauncher) {
+            $resolvedPython = & $pythonLauncher -V:3.15 -c 'import sys; print(sys.executable)' 2>$null
+            if ($LASTEXITCODE -eq 0 -and $resolvedPython) {
+                $PythonExe = ($resolvedPython | Select-Object -Last 1).Trim()
+            }
+        }
+    }
 }
 
 if (-not (Test-Path -LiteralPath $PythonExe)) {
