@@ -11,7 +11,7 @@ from api import device
 async def test_discover_aggregates_ports_per_ip_and_keeps_first_as_primary(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    async def fake_discover() -> list[dict]:
+    async def fake_discover(*, scan: bool) -> list[dict]:
         return [
             {
                 "ip": "192.0.2.10",
@@ -67,6 +67,28 @@ async def test_discover_aggregates_ports_per_ip_and_keeps_first_as_primary(
             },
         ],
     }
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected_scan"),
+    [({}, True), ({"scan": True}, True), ({"scan": False}, False)],
+)
+async def test_discover_forwards_the_scan_flag(
+    monkeypatch: pytest.MonkeyPatch,
+    arguments: dict[str, bool],
+    expected_scan: bool,
+) -> None:
+    """Background callers pass scan=false to stay on mDNS; the default scans."""
+    requested: list[bool] = []
+
+    async def fake_discover(*, scan: bool) -> list[dict]:
+        requested.append(scan)
+        return []
+
+    monkeypatch.setattr(device, "discover_tunnel_candidates", fake_discover)
+
+    assert await device.wifi_tunnel_discover(**arguments) == {"devices": []}
+    assert requested == [expected_scan]
 
 
 async def test_find_port_preserves_scan_exception_http_error(
