@@ -15,7 +15,6 @@ from itertools import permutations
 from zoneinfo import ZoneInfo
 
 import httpx
-from tzfpy import get_tz as tzfpy_get_tz
 
 from config import APP_VERSION, OSRM_BASE_URL
 from models.schemas import (
@@ -29,10 +28,24 @@ logger = logging.getLogger(__name__)
 
 _TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 
+# tzfpy is a compiled extension. On Windows it can be blocked by App Control /
+# WDAC ("DLL load failed ... 應用程式控制原則已封鎖此檔案"). Import it guarded so
+# the backend still starts; timezone lookup then returns None.
+try:
+    from tzfpy import get_tz as tzfpy_get_tz
+except ImportError:
+    tzfpy_get_tz = None
+    logger.warning(
+        "tzfpy unavailable (blocked or not installed); offline timezone lookup disabled",
+        exc_info=True,
+    )
+
 # ── Timezone (offline: tzfpy polygon lookup + zoneinfo) ───
 
 
 async def get_timezone(lat: float, lng: float) -> TimezoneInfo | None:
+    if tzfpy_get_tz is None:
+        return None
     try:
         zone = tzfpy_get_tz(lng, lat)  # tzfpy takes (lng, lat) order
         if not zone:
