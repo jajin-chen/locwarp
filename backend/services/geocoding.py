@@ -54,6 +54,14 @@ _nominatim_last_request_at = 0.0
 
 # A 403 is commonly a temporary service-side block. Stop repeating requests
 # during the cooldown and use Photon for both search and reverse lookups.
+# The exception is the operator's own policy denial ("Access denied. See
+# https://operations.osmfoundation.org/policies/nominatim/"), which targets
+# this application's User-Agent and does not clear within minutes: stop asking
+# for the rest of the session instead of retrying a refusal four times an hour.
+_NOMINATIM_POLICY_MARKER = "operations.osmfoundation.org/policies/nominatim"
+_NOMINATIM_POLICY_COOLDOWN = 24 * 60 * 60
+_NOMINATIM_FORBIDDEN_COOLDOWN = 15 * 60
+_NOMINATIM_TRANSIENT_COOLDOWN = 60
 _nominatim_cooldown_until = 0.0
 _nominatim_state_lock = threading.Lock()
 _reverse_cache: dict[tuple[float, float], tuple[float, GeocodingResult | None]] = {}
@@ -105,7 +113,7 @@ async def _nominatim_get(
                 },
             )
         except httpx.RequestError:
-            _suspend_nominatim(60)
+            _suspend_nominatim(_NOMINATIM_TRANSIENT_COOLDOWN)
             raise
 
 
@@ -120,14 +128,16 @@ def _suspend_nominatim(seconds: float) -> None:
 
 def _nominatim_cooldown_for_error(exc: Exception) -> int:
     if isinstance(exc, (httpx.RequestError, ValueError)):
-        return 60
+        return _NOMINATIM_TRANSIENT_COOLDOWN
     if not isinstance(exc, httpx.HTTPStatusError):
         return 0
     status = exc.response.status_code
     if status == 403:
-        return 15 * 60
+        if _NOMINATIM_POLICY_MARKER in exc.response.text:
+            return _NOMINATIM_POLICY_COOLDOWN
+        return _NOMINATIM_FORBIDDEN_COOLDOWN
     if status == 429 or status >= 500:
-        return 60
+        return _NOMINATIM_TRANSIENT_COOLDOWN
     return 0
 
 
